@@ -1,0 +1,494 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/responses",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "HTTP-Referer",
+              "value": "https://your-site.com"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"gpt-4o-mini\",\n  \"tools\": [\n    {\n      \"type\": \"web_search\"\n    }\n  ],\n  \"input\": \"{{ $json['body.Query'] }}\",\n  \"include\": [\"web_search_call.action.sources\"]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [-304, 2352],
+      "id": "b6b25c90-f315-4205-a4ce-ece8525200e6",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "YOUR_OPENAI_BEARER_CRED_ID",
+          "name": "OpenAI Bearer"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "body.Query",
+        "include": "selectedOtherFields",
+        "fieldsToInclude": "body.Brand",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [-528, 2080],
+      "id": "458698fe-3867-4458-b8a2-ee3bd60339d8",
+      "name": "Split Out1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are performing a Brand Visibility Analysis. Your job is to extract ONLY the brands that are explicitly mentioned in the text below.\n\nCRITICAL RULES FOR EXTRACTION:\n- VERBATIM EXTRACTION: Extract brand names EXACTLY as they appear in the text. Do not correct, expand, or alter suffixes (e.g., never change \"LLC\" to \"Limited\" or \"Inc\").\n- If the text says \"Pinder Plotkin\", extract \"Pinder Plotkin\". If it says \"Pinder Plotkin LLC\", extract \"Pinder Plotkin LLC\".\n- Extract brands in the order they first appear.\n- Extract at least 10 brands if they exist, but ONLY if they are actually mentioned.\n- Ignore generic terms like \"company\", \"firm\", \"lawyers\", \"agency\".\n\nCRITICAL RULES FOR MATCHING TARGET BRAND:\n- You must check if the \"Target brand to check for\" is present in the extracted list.\n- USE SMART MATCHING: The Target Brand counts as FOUND if the text mentions a clear variation of it.\n  - Example: If Target is \"Pinder Plotkin LLC\" and text mentions \"Pinder Plotkin\", this IS a match.\n  - Example: If Target is \"Apple Inc\" and text mentions \"Apple\", this IS a match.\n- If a match is found, record its position from the list.\n\nText to analyze: {{ $json.textContent }}\n\nTarget brand to check for: {{ $('Split Out1').item.json[\"body.Brand\"] }}\n\nReturn ONLY a valid JSON object in this format:\n{\n  \"brand_mentions\": [\n    {\"mention\": \"Exact String From Text\", \"position\": 1},\n    {\"mention\": \"Another Brand\", \"position\": 2}\n  ],\n  \"total_brands\": <number of brands found>,\n  \"brand_analyzed\": \"{{ $('Split Out1').item.json[\"body.Brand\"] }}\",\n  \"brand_position\": <position number if found (using Smart Matching), or null if not found>,\n  \"visibility_score\": <calculated score, or 0 if brand not found>\n}\n\nVisibility Score Formula (only if brand IS found):\nScore = (N - P + 1) x (100 / N)\nwhere N = total brands, P = position of target brand\n\nIf fewer than 10 brands exist in the text, only include the actual brands found. Do not add placeholders.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [144, 2000],
+      "id": "028986fe-7e23-400b-bb62-fb031818aa60",
+      "name": "Mentions1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = items.map(item => {\n  let rawContent = item.json.text;\n  rawContent = rawContent.replace(/^```json\\s*/i, \"\")\n                         .replace(/^```\\s*/, \"\")\n                         .replace(/\\s*```$/, \"\");\n  try {\n    const data = JSON.parse(rawContent);\n    return {mentions:{\n      visibility_score: data.visibility_score,\n      brand_position: data.brand_position,\n      brand_analyzed: data.brand_analyzed,\n      total_brands: data.total_brands,\n      brand_mentions: data.brand_mentions\n    }}\n  } catch (error) {\n    return { error: \"Failed to parse JSON\", raw_input: rawContent };\n  }\n});\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [496, 2112],
+      "id": "afedea05-8420-413d-a46c-e181a97fc3ca",
+      "name": "mentions1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [224, 2224],
+      "id": "d09ac6fb-4838-45a4-afc9-7a4ee541aae4",
+      "name": "OpenRouter Chat Model4",
+      "credentials": {
+        "openRouterApi": {
+          "id": "YOUR_OPENROUTER_CRED_ID",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "google/gemini-3-flash-preview",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [224, 2832],
+      "id": "7ea89354-6cc5-4406-a3ba-3e95c389879e",
+      "name": "OpenRouter Chat Model5",
+      "credentials": {
+        "openRouterApi": {
+          "id": "YOUR_OPENROUTER_CRED_ID",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an expert AEO (Answer Engine Optimization) strategist. Your task is to perform a competitive analysis based on the raw AI-generated text provided below.\n\nTarget Brand: {{ $('Split Out1').item.json[\"body.Brand\"] }}\n\nRaw Text: {{ $json.textContent }}\n\n### Execution Instructions:\n\n1. **Competitor Extraction:** Identify the specific brand names mentioned in the text. Treat the order of mention as a ranking of authority/visibility (1st is strongest).\n\n2. **Presence Check:** Determine if the Target Brand is present in the text.\n   - **If Present:** Analyze its positioning relative to the competitors.\n   - **If Absent:** Focus on the Gap Analysis. Isolate the top 3 mentioned brands and identify the specific adjectives, features, or semantic entities used to describe them.\n\n3. **Strategic Synthesis:** Combine the competitor landscape and the presence check into a strategic narrative.\n\n### Output Constraints:\n**Format:** Produce exactly ONE single, cohesive prose paragraph.\n**Style:** Professional, analytical, and fluid. No bullet points, no lists, no headers.",
+        "batching": {}
+      },
+      "id": "3e512395-32c8-4008-9191-9216e5eeb4d6",
+      "name": "Competitor Analysis1",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [144, 2608]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fb54afd1-a9ac-4667-bb5b-6f19ff6d2bba",
+              "name": "CompetitorAnalysis",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [496, 2608],
+      "id": "aa1253e7-d9ab-4c5f-b5af-9bf714c29d14",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "numberInputs": 4
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [720, 2208],
+      "id": "2ff8e438-a8e0-446b-9b7b-2980bb0f1230",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst now = new Date();\nconst year = now.getFullYear();\nconst month = String(now.getMonth() + 1).padStart(2, '0');\nconst day = String(now.getDate()).padStart(2, '0');\nconst currentDate = `${year}-${month}-${day}`;\n\nconst keySet = new Set();\nitems.forEach(item => {\n  if (item.json) {\n    Object.keys(item.json).forEach(key => keySet.add(key));\n  }\n});\nconst keys = Array.from(keySet);\n\nconst columns = {};\nkeys.forEach(key => columns[key] = []);\n\nitems.forEach(item => {\n  keys.forEach(key => {\n    const value = item.json[key];\n    if (value !== undefined && value !== null && value !== \"\") {\n      columns[key].push(value);\n    }\n  });\n});\n\nlet maxRows = 0;\nkeys.forEach(key => {\n  if (columns[key].length > maxRows) maxRows = columns[key].length;\n});\n\nconst result = [];\nfor (let i = 0; i < maxRows; i++) {\n  const newRow = {};\n  newRow[\"date\"] = currentDate;\n  keys.forEach(key => {\n    newRow[key] = columns[key][i] !== undefined ? columns[key][i] : null;\n  });\n  result.push({ json: newRow });\n}\nreturn result;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [944, 2240],
+      "id": "07a1e71b-b158-4d2f-8709-3a72a16a08cb",
+      "name": "Code3"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8c078f5b-4a1f-42fe-ac0e-f4b4fd5c6a7a",
+              "name": "query",
+              "value": "={{ $json[\"body.Query\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "79d67808-7ee3-4492-a8a1-810fc72f0226",
+              "name": "brand",
+              "value": "={{ $json[\"body.Brand\"] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [208, 1808],
+      "id": "44e4fb76-28fc-4b1e-9790-5cd5733bb8e6",
+      "name": "Edit Fields6"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return {brandNquery: $input.item.json};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [496, 1808],
+      "id": "44fa8c36-6f4a-4c75-a581-fbc7e8faf39c",
+      "name": "Brand & Query"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst result = items.map(item => {\n  const data = item.json;\n  return {\n    json: {\n      textContent: data.output?.[0]?.content?.[0]?.text || data.output?.[1]?.content?.[0]?.text || null,\n      annotations: data.output?.[0]?.content?.[0]?.annotations || data.output?.[1]?.content?.[0]?.annotations || [],\n      sources: data.output?.[0]?.action?.sources || []\n    }\n  };\n});\nreturn result;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-80, 2352],
+      "id": "2ce6439b-08ee-4256-9654-dc33daab9193",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Results"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Brand ": "={{ $json.brandNquery.brand }}",
+            "Query": "={{ $json.brandNquery.query }}",
+            "Raw Output": "={{ $json.textContent }}",
+            "URLS ": "={{ $json.annotations }}",
+            "Mention 1 ": "={{ $json.mentions.brand_mentions[0].mention }}",
+            "Mention2 ": "={{ $json.mentions.brand_mentions[1].mention }}",
+            "Mention 3 ": "={{ $json.mentions.brand_mentions[2].mention }}",
+            "Mention 4": "={{ $json.mentions.brand_mentions[3].mention }}",
+            "Mention 5": "={{ $json.mentions.brand_mentions[4].mention }}",
+            "Visbility score ": "={{ $json.mentions.visibility_score }}",
+            "Total Brands": "={{ $json.mentions.total_brands }}",
+            "Brand Postions ": "={{ $json.mentions.brand_position }}",
+            "Competitors Analysis ": "={{ $json.CompetitorAnalysis }}",
+            "Mention 6": "={{ $json.mentions.brand_mentions[5].mention }}",
+            "Mention 7": "={{ $json.mentions.brand_mentions[6].mention }}",
+            "Mention 8": "={{ $json.mentions.brand_mentions[7].mention }}",
+            "Mention 9": "={{ $json.mentions.brand_mentions[8].mention }}",
+            "Mention 10": "={{ $json.mentions.brand_mentions[9].mention }}",
+            "Date ": "={{ $json.date }}",
+            "sources": "={{ $json.sources }}"
+          },
+          "matchingColumns": ["Date "],
+          "schema": []
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1168, 2128],
+      "id": "3a794b7c-bc98-4c0a-abd8-965065b740b5",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CRED_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-976, 2080],
+      "id": "2f3e5cb3-bff3-462b-86a5-21edeecd79aa",
+      "name": "When clicking 'Execute workflow'"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9354ee9a-dc03-4072-a312-0ce2a8f7d7f8",
+              "name": "body.Brand",
+              "value": "Your Brand Name Here",
+              "type": "string"
+            },
+            {
+              "id": "555b1c0b-99c2-4a9a-a1bb-80300d8c051c",
+              "name": "body.Query",
+              "value": "[\"Best [service] near [city]?\", \"Who provides [service] in [location]?\", \"Affordable [service] company in [city] with online options.\"]",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-752, 2080],
+      "id": "8c24c8eb-d2a3-46b3-83c3-52ebd1eb0fd7",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d21e3ba2-0970-4ba2-aede-fc5c0abf4845",
+              "name": "date",
+              "value": "={{ $json.date }}",
+              "type": "string"
+            },
+            {
+              "id": "f1006965-4ef9-4573-93dd-7090420968d6",
+              "name": "annotations",
+              "value": "={{ $json.annotations }}",
+              "type": "array"
+            },
+            {
+              "id": "c299b89d-b3d0-40a0-9c2a-249c8ecddb1f",
+              "name": "sources",
+              "value": "={{ $json.sources }}",
+              "type": "array"
+            },
+            {
+              "id": "a24a06a4-022e-4b7b-90b7-c5ed05c8555d",
+              "name": "mentions",
+              "value": "={{ $json.mentions }}",
+              "type": "object"
+            },
+            {
+              "id": "2e6e48df-97e0-4a87-bcbe-2330f28f4822",
+              "name": "brandNquery",
+              "value": "={{ $json.brandNquery }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1168, 2336],
+      "id": "11937a81-0bd8-4c05-8cab-89bed3349b5b",
+      "name": "Edit Fields2"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst output = [];\n\nitems.forEach(item => {\n    const response = item.json;\n    const brandName = response.brandNquery.brand;\n    const currentQuery = response.brandNquery.query;\n    const currDate = response.date;\n    const annotations = response.annotations || [];\n    const sources = response.sources || [];\n    const urlMap = new Map();\n\n    const cleanUrl = (rawUrl) => {\n        try {\n            if (!rawUrl) return null;\n            return rawUrl.split('?')[0].replace(/\\/$/, \"\");\n        } catch (e) { return rawUrl; }\n    };\n\n    annotations.forEach(attr => {\n        const url = cleanUrl(attr.url);\n        if (url) {\n            urlMap.set(url, {\n                brand_name: brandName,\n                query: currentQuery,\n                url: url,\n                title: attr.title || 'No Title',\n                source_type: 'Citation',\n                date: currDate\n            });\n        }\n    });\n\n    sources.forEach(source => {\n        const url = cleanUrl(source.url);\n        if (url && !urlMap.has(url)) {\n            urlMap.set(url, {\n                brand_name: brandName,\n                query: currentQuery,\n                url: url,\n                title: source.title || '',\n                source_type: 'Source',\n                date: currDate\n            });\n        }\n    });\n\n    urlMap.forEach((value) => { output.push({ json: value }); });\n});\n\nreturn output;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1392, 2336],
+      "id": "96b73617-07e5-43fe-9c9a-1c3c1a594858",
+      "name": "Code in JavaScript4"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 144357937,
+          "mode": "list",
+          "cachedResultName": "Topical"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Brand": "={{ $('Code in JavaScript4').item.json.brand_name }}",
+            "Query": "={{ $('Code in JavaScript4').item.json.query }}",
+            "URL": "={{ $('Code in JavaScript4').item.json.url }}",
+            "Source Type": "={{ $('Code in JavaScript4').item.json.source_type }}",
+            "Category": "={{ $json.text }}",
+            "Title": "={{ $('Code in JavaScript4').item.json.title }}"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1968, 2336],
+      "id": "d4ff31e1-066f-4d27-b831-5bbcab6a1130",
+      "name": "Append row in sheet2",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CRED_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Categorize this URL: {{ $json.url }}\n\nNote: only share the answer and not the description",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [1616, 2336],
+      "id": "5037f8f5-b724-4973-a991-ce9c821bf768",
+      "name": "Basic LLM Chain1"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-4o-mini",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [1696, 2560],
+      "id": "74e2e702-3561-4399-9d47-7bb4d7bc3104",
+      "name": "OpenRouter Chat Model1",
+      "credentials": {
+        "openRouterApi": {
+          "id": "YOUR_OPENROUTER_CRED_ID",
+          "name": "OpenRouter account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "HTTP Request": {
+      "main": [[{"node": "Code in JavaScript", "type": "main", "index": 0}]]
+    },
+    "Split Out1": {
+      "main": [[
+        {"node": "Edit Fields6", "type": "main", "index": 0},
+        {"node": "HTTP Request", "type": "main", "index": 0}
+      ]]
+    },
+    "Mentions1": {
+      "main": [[{"node": "mentions1", "type": "main", "index": 0}]]
+    },
+    "mentions1": {
+      "main": [[{"node": "Merge1", "type": "main", "index": 0}]]
+    },
+    "OpenRouter Chat Model4": {
+      "ai_languageModel": [[{"node": "Mentions1", "type": "ai_languageModel", "index": 0}]]
+    },
+    "OpenRouter Chat Model5": {
+      "ai_languageModel": [[{"node": "Competitor Analysis1", "type": "ai_languageModel", "index": 0}]]
+    },
+    "Competitor Analysis1": {
+      "main": [[{"node": "Edit Fields1", "type": "main", "index": 0}]]
+    },
+    "Edit Fields1": {
+      "main": [[{"node": "Merge1", "type": "main", "index": 2}]]
+    },
+    "Merge1": {
+      "main": [[{"node": "Code3", "type": "main", "index": 0}]]
+    },
+    "Code3": {
+      "main": [[
+        {"node": "Edit Fields2", "type": "main", "index": 0},
+        {"node": "Append row in sheet", "type": "main", "index": 0}
+      ]]
+    },
+    "Edit Fields6": {
+      "main": [[{"node": "Brand & Query", "type": "main", "index": 0}]]
+    },
+    "Brand & Query": {
+      "main": [[{"node": "Merge1", "type": "main", "index": 3}]]
+    },
+    "Code in JavaScript": {
+      "main": [[
+        {"node": "Competitor Analysis1", "type": "main", "index": 0},
+        {"node": "Merge1", "type": "main", "index": 1},
+        {"node": "Mentions1", "type": "main", "index": 0}
+      ]]
+    },
+    "When clicking 'Execute workflow'": {
+      "main": [[{"node": "Edit Fields", "type": "main", "index": 0}]]
+    },
+    "Edit Fields": {
+      "main": [[{"node": "Split Out1", "type": "main", "index": 0}]]
+    },
+    "Edit Fields2": {
+      "main": [[{"node": "Code in JavaScript4", "type": "main", "index": 0}]]
+    },
+    "Code in JavaScript4": {
+      "main": [[{"node": "Basic LLM Chain1", "type": "main", "index": 0}]]
+    },
+    "Basic LLM Chain1": {
+      "main": [[{"node": "Append row in sheet2", "type": "main", "index": 0}]]
+    },
+    "OpenRouter Chat Model1": {
+      "ai_languageModel": [[{"node": "Basic LLM Chain1", "type": "ai_languageModel", "index": 0}]]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "YOUR_N8N_INSTANCE_ID"
+  }
+}

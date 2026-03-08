@@ -1,0 +1,39 @@
+{
+  "results_tab": [
+    {
+      "date": "2025-03-08",
+      "brand": "Quick Stow Storage",
+      "query": "Best secure climate-controlled storage unit near Jeffersonville KY with 24/7 access.",
+      "visibility_score": 60,
+      "brand_position": 3,
+      "total_brands": 6,
+      "mentions": [
+        {"mention": "CubeSmart", "position": 1},
+        {"mention": "Public Storage", "position": 2},
+        {"mention": "Quick Stow Storage", "position": 3},
+        {"mention": "Extra Space Storage", "position": 4},
+        {"mention": "Life Storage", "position": 5},
+        {"mention": "U-Haul", "position": 6}
+      ],
+      "competitor_analysis": "In the AI-generated response for climate-controlled storage near Jeffersonville KY, CubeSmart and Public Storage dominate the top positions, consistently cited for their digital-first rental experience and climate-control guarantees. Quick Stow Storage appears third, a notable presence but not the default recommendation — suggesting its content strategy needs stronger emphasis on 24/7 access and online payment as primary value propositions to challenge the top two incumbents."
+    }
+  ],
+  "topical_tab": [
+    {
+      "brand": "Quick Stow Storage",
+      "query": "Best secure climate-controlled storage unit near Jeffersonville KY with 24/7 access.",
+      "url": "https://www.cubesmart.com/kentucky-self-storage/jeffersonville",
+      "title": "CubeSmart Self Storage in Jeffersonville KY",
+      "source_type": "Citation",
+      "category": "Business Directory"
+    },
+    {
+      "brand": "Quick Stow Storage",
+      "query": "Best secure climate-controlled storage unit near Jeffersonville KY with 24/7 access.",
+      "url": "https://www.publicstorage.com/self-storage-ky/jeffersonville",
+      "title": "Public Storage Jeffersonville KY",
+      "source_type": "Source",
+      "category": "Business Website"
+    }
+  ]
+}
